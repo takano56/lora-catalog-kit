@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRAカタログ</title>
+<script>
+  // Set the theme before first paint: saved choice wins, else OS preference.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('catalog-theme'); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<style>
+  :root{
+    --bg:#f5f5f7; --surface:#ffffff; --surface-muted:#ececf1;
+    --text:#1d1d24; --muted:#6d6d7a; --border:#d8d8e0;
+    --accent:#4358d8; --accent-soft:rgba(67,88,216,.12); --on-accent:#ffffff;
+    --shadow:0 10px 34px rgba(0,0,0,.22);
+    color-scheme:light;
+  }
+  html[data-theme="dark"]{
+    --bg:#131318; --surface:#1e1e27; --surface-muted:#2a2a36;
+    --text:#f1f1f6; --muted:#9c9cae; --border:#353543;
+    --accent:#8ea2ff; --accent-soft:rgba(142,162,255,.16); --on-accent:#101018;
+    --shadow:0 10px 34px rgba(0,0,0,.55);
+    color-scheme:dark;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  button,select,input{ font:inherit; color:inherit; }
+  .wrap{ max-width:1180px; margin:0 auto; padding:0 12px; }
+
+  /* ---------- header ---------- */
+  .site-header{ padding:18px 0 10px; }
+  .site-header .title-row{ display:flex; align-items:flex-start; gap:10px; }
+  .site-header h1{ font-size:22px; margin:0; line-height:1.25; flex:1 1 auto; min-width:0; }
+  .site-header .stats{ margin-top:6px; font-size:14px; color:var(--muted); }
+  .site-header .note{ margin-top:2px; font-size:12px; color:var(--muted); }
+  .theme-toggle{
+    flex:0 0 auto; border:1px solid var(--border); background:var(--surface);
+    border-radius:999px; padding:7px 13px; cursor:pointer; font-size:13px;
+  }
+
+  /* ---------- filter bar ---------- */
+  .filterbar{
+    position:sticky; top:0; z-index:40;
+    background:var(--bg); padding:10px 0 8px;
+    transition:transform .25s ease; will-change:transform;
+  }
+  .filterbar.bar-hidden{ transform:translateY(-110%); }
+  .search-row{ display:flex; gap:8px; align-items:stretch; }
+  .search-row input[type="search"]{
+    flex:1 1 auto; min-width:0; width:100%;
+    padding:10px 12px; font-size:16px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+  }
+  .toggle-btn{
+    flex:0 0 auto; border:1px solid var(--border); background:var(--surface);
+    border-radius:10px; padding:9px 12px; cursor:pointer; font-size:14px; white-space:nowrap;
+  }
+  .toggle-btn .badge{
+    display:inline-block; min-width:18px; text-align:center;
+    background:var(--accent); color:var(--on-accent);
+    border-radius:999px; font-size:11px; padding:1px 5px; margin-left:5px; vertical-align:2px;
+  }
+  .collapsible{ margin-top:10px; }
+  .collapsible.folded{ display:none; }
+  .field{ margin-bottom:9px; }
+  .field label{ display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  .field select{
+    width:100%; max-width:100%; padding:10px; font-size:16px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+  }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 10px; }
+  .chip{
+    border:1px solid var(--border); background:var(--surface); color:var(--text);
+    border-radius:999px; padding:6px 12px; font-size:13px; cursor:pointer;
+  }
+  .chip .cnt{ color:var(--muted); font-size:12px; margin-left:3px; }
+  .chip.active{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .chip.active .cnt{ color:var(--on-accent); opacity:.85; }
+  .bar-actions{ display:flex; flex-wrap:wrap; gap:8px; }
+  .action-btn{
+    border:1px solid var(--border); background:var(--surface);
+    border-radius:10px; padding:9px 14px; cursor:pointer; font-size:14px;
+  }
+  .action-btn[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+  .reset-btn{ opacity:.45; }
+  .reset-btn.is-active{
+    opacity:1; background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:600;
+  }
+
+  /* ---------- results / grid ---------- */
+  .view-heading{ font-size:18px; margin:16px 0 4px; }
+  .result-line{ font-size:13px; color:var(--muted); margin:12px 0 10px; }
+  .grid{
+    display:grid; gap:12px; padding-bottom:8px;
+    grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  }
+  @media (max-width:420px){
+    .grid{ grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:9px; }
+  }
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    overflow:hidden; cursor:pointer; display:flex; flex-direction:column; min-width:0;
+  }
+  .card .thumb{ position:relative; aspect-ratio:3/4; background:var(--surface-muted); }
+  .card .thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .card .thumb .noimg{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:34px; font-weight:700; color:var(--muted);
+  }
+  .card .body{ padding:9px 10px 11px; min-width:0; }
+  .card .name{ font-weight:700; font-size:14px; line-height:1.35; overflow-wrap:anywhere; }
+  .card .meta{ font-size:12px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere; }
+  .card .fname{ font-size:11px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere; word-break:break-all; }
+  .card .trig{
+    font-size:11px; color:var(--muted); margin-top:5px;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    overflow-wrap:anywhere;
+  }
+  .work-tag{
+    display:inline-block; margin-top:7px; font-size:11px;
+    background:var(--accent-soft); color:var(--accent);
+    border-radius:999px; padding:2px 8px; max-width:100%;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .more-btn{
+    display:block; width:100%; margin:14px 0 30px; padding:13px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    cursor:pointer; font-size:15px;
+  }
+  .empty{ text-align:center; color:var(--muted); padding:44px 10px; font-size:15px; }
+  .load-error{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:18px; margin:18px 0; font-size:14px; line-height:1.7;
+  }
+  .load-error code{ background:var(--surface-muted); padding:1px 6px; border-radius:5px; }
+
+  /* ---------- copy sheet ---------- */
+  .backdrop{
+    position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.5);
+    display:none; align-items:flex-end; justify-content:center;
+  }
+  .backdrop.open{ display:flex; }
+  .sheet{
+    background:var(--surface); color:var(--text); width:100%; max-width:640px;
+    max-height:75dvh; display:flex; flex-direction:column;
+    border-radius:16px 16px 0 0; box-shadow:var(--shadow);
+  }
+  .sheet-head{
+    flex:0 0 auto; display:flex; align-items:flex-start; gap:8px;
+    padding:14px 16px 10px; border-bottom:1px solid var(--border);
+  }
+  .sheet-head .sheet-title{ flex:1 1 auto; min-width:0; font-weight:700; font-size:16px; overflow-wrap:anywhere; }
+  .sheet-head .sheet-sub{ font-size:12px; color:var(--muted); font-weight:400; margin-top:2px; overflow-wrap:anywhere; }
+  .sheet-close{
+    flex:0 0 auto; border:1px solid var(--border); background:var(--surface);
+    border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:16px; line-height:1;
+  }
+  .civitai-link{
+    flex:0 0 auto; align-self:center; font-size:13px; color:var(--accent);
+    border:1px solid var(--accent); border-radius:8px; padding:7px 10px; text-decoration:none; white-space:nowrap;
+  }
+  .sheet-list{ overflow-y:auto; padding:10px 14px 20px; }
+  .group-title{ font-size:12px; color:var(--muted); margin:14px 2px 7px; letter-spacing:.04em; }
+  .group-title:first-child{ margin-top:2px; }
+  .opt-row{
+    display:flex; align-items:center; gap:9px; width:100%; text-align:left;
+    background:var(--surface-muted); border:1px solid var(--border); border-radius:10px;
+    padding:9px 11px; margin-bottom:7px; cursor:pointer; min-width:0;
+  }
+  .opt-row .opt-label{ font-weight:600; font-size:13px; flex:0 0 auto; max-width:45%; overflow-wrap:anywhere; }
+  .opt-row .opt-prev{
+    flex:1 1 auto; min-width:0; font-size:12px; color:var(--muted);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .opt-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .opt-chip{
+    display:flex; align-items:center; gap:8px; min-width:0;
+    background:var(--surface-muted); border:1px solid var(--border); border-radius:10px;
+    padding:8px 10px; cursor:pointer; text-align:left;
+  }
+  .opt-chip .opt-label{ font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+  .opt-chip img, .opt-row img{
+    width:40px; height:52px; object-fit:cover; border-radius:6px; flex:0 0 auto; cursor:zoom-in;
+  }
+
+  /* ---------- fullscreen viewer ---------- */
+  .viewer{
+    position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.94);
+    display:none; align-items:center; justify-content:center;
+  }
+  .viewer.open{ display:flex; }
+  .viewer img{ max-width:100vw; max-height:100dvh; object-fit:contain; }
+  .viewer .spinner{
+    position:absolute; width:44px; height:44px; border-radius:50%;
+    border:4px solid rgba(255,255,255,.25); border-top-color:#fff;
+    animation:spin 0.8s linear infinite;
+  }
+  .viewer.loaded .spinner{ display:none; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .viewer .viewer-close{
+    position:absolute; top:12px; right:12px; z-index:2;
+    background:rgba(255,255,255,.14); color:#fff; border:none;
+    width:40px; height:40px; border-radius:50%; font-size:18px; cursor:pointer;
+  }
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(16px);
+    background:var(--text); color:var(--bg); font-size:14px;
+    padding:10px 18px; border-radius:999px; opacity:0; pointer-events:none;
+    transition:opacity .2s ease, transform .2s ease; z-index:90; max-width:92vw; text-align:center;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="site-header">
+    <div class="title-row">
+      <h1>LoRAカタログ</h1>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="テーマ切替">🌙 ダーク</button>
+    </div>
+    <div class="stats" id="header-stats">読み込み中…</div>
+    <div class="note">データ: 同じフォルダの catalog.json を表示しています</div>
+  </header>
+
+  <div class="filterbar" id="filterbar">
+    <div class="search-row">
+      <input type="search" id="search" placeholder="名前・作者・ファイル名・タグで検索" autocomplete="off">
+      <button class="toggle-btn" id="collapse-toggle" type="button" aria-expanded="true">絞り込み<span class="badge" id="filter-badge" hidden>0</span></button>
+    </div>
+    <div class="collapsible" id="collapsible">
+      <div class="field">
+        <label for="sel-creator">作者</label>
+        <select id="sel-creator"></select>
+      </div>
+      <div class="field">
+        <label for="sel-wkg">作品</label>
+        <select id="sel-wkg"></select>
+      </div>
+      <div class="field" id="field-wk" hidden>
+        <label for="sel-wk">タイトル</label>
+        <select id="sel-wk"></select>
+      </div>
+      <div class="field">
+        <label for="sel-listsort">リスト並び</label>
+        <select id="sel-listsort">
+          <option value="count-desc">件数が多い順</option>
+          <option value="count-asc">件数が少ない順</option>
+          <option value="name-asc">名前昇順</option>
+          <option value="name-desc">名前降順</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sel-sort">並び順</label>
+        <select id="sel-sort">
+          <option value="date-desc">公開日が新しい順</option>
+          <option value="date-asc">公開日が古い順</option>
+          <option value="name-asc">名前昇順</option>
+          <option value="name-desc">名前降順</option>
+          <option value="size-desc">サイズ大きい順</option>
+          <option value="size-asc">サイズ小さい順</option>
+        </select>
+      </div>
+      <div class="chips" id="cat-chips" role="group" aria-label="種別"></div>
+      <div class="bar-actions">
+        <button class="action-btn" id="selfmade-toggle" type="button" aria-pressed="false">自作LoRA</button>
+        <button class="action-btn reset-btn" id="reset-btn" type="button">リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="view-heading" id="view-heading" hidden>自作LoRA</h2>
+  <div class="result-line" id="result-line"></div>
+  <main class="grid" id="grid"></main>
+  <div class="empty" id="empty" hidden>条件に合うLoRAがありません</div>
+  <button class="more-btn" id="more-btn" type="button" hidden>もっと見る</button>
+  <div class="load-error" id="load-error" hidden>
+    <strong>catalog.json を読み込めませんでした。</strong><br>
+    このページと同じフォルダに <code>catalog.json</code> を置き、HTTPサーバー経由で開いてください
+    （<code>file://</code> では読み込めません）。
+  </div>
+
+</div>
+
+<div class="backdrop" id="sheet-backdrop">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-head">
+      <div class="sheet-title">
+        <div id="sheet-title"></div>
+        <div class="sheet-sub" id="sheet-sub"></div>
+      </div>
+      <a class="civitai-link" id="sheet-civitai" href="#" target="_blank" rel="noopener" hidden>Civitaiで開く</a>
+      <button class="sheet-close" id="sheet-close" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="sheet-list" id="sheet-list"></div>
+  </div>
+</div>
+
+<div class="viewer" id="viewer">
+  <div class="spinner"></div>
+  <button class="viewer-close" id="viewer-close" type="button" aria-label="閉じる">✕</button>
+  <img id="viewer-img" alt="">
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   LoRA catalog viewer (template)
+   Loads catalog.json (a JSON array of records) from the same folder.
+   See catalog_schema.md for the record schema.
+   ===================================================================== */
+
+var CATEGORIES = ['すべて', 'キャラ', 'コンセプト', '服', '物', 'その他'];
+var BATCH = 60;
+
+var state = {
+  q: '',
+  creator: '',
+  wkg: '',
+  wk: '',
+  cat: 'すべて',
+  sort: 'date-desc',
+  listSort: 'count-desc',
+  selfmade: false,
+  collapsed: false
+};
+
+var DATA = [];
+var view = [];      // filtered + sorted records
+var rendered = 0;   // how many of `view` are in the DOM
+
+var els = {};
+['search', 'sel-creator', 'sel-wkg', 'sel-wk', 'field-wk', 'sel-listsort', 'sel-sort',
+ 'cat-chips', 'filterbar', 'collapsible', 'collapse-toggle', 'filter-badge',
+ 'selfmade-toggle', 'reset-btn', 'view-heading', 'result-line', 'grid', 'empty',
+ 'more-btn', 'header-stats', 'load-error', 'theme-toggle',
+ 'sheet-backdrop', 'sheet-title', 'sheet-sub', 'sheet-civitai', 'sheet-list', 'sheet-close',
+ 'viewer', 'viewer-img', 'viewer-close', 'toast'
+].forEach(function (id) { els[id] = document.getElementById(id); });
+
+/* ---------------- helpers ---------------- */
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function getWkg(r) { return r.wkg || r.wk || ''; }
+function getWk(r) { return r.wk || ''; }
+function getCat(r) { return r.cat || 'その他'; }
+function imgSrc(r) { return r.i || r.img_local || ''; }
+function triggerText(r) {
+  if (r.t) return r.t;
+  if (r.w && r.w.length) return r.w.join(' ');
+  return '';
+}
+function byNameJa(a, b) { return String(a).localeCompare(String(b), 'ja'); }
+function fmtSize(s) {
+  if (s == null || s === '') return '';
+  var n = Number(s);
+  return isFinite(n) ? n.toFixed(1) + ' MB' : '';
+}
+
+/* ---------------- filtering ----------------
+   matches(r, exclude) tests a record against every active filter.
+   `exclude` names one facet ('q' | 'creator' | 'wkg' | 'wk' | 'cat')
+   to skip, which is what makes cross-filtered counts possible. */
+
+function matches(r, exclude) {
+  if (state.selfmade && r.c !== '自作') return false;
+  if (exclude !== 'q' && state.q) {
+    var q = state.q.toLowerCase();
+    var hay = [r.n, r.c, r.f, r.t, r.wk];
+    var hit = false;
+    for (var i = 0; i < hay.length; i++) {
+      if (hay[i] && String(hay[i]).toLowerCase().indexOf(q) !== -1) { hit = true; break; }
+    }
+    if (!hit) return false;
+  }
+  if (exclude !== 'creator' && state.creator && r.c !== state.creator) return false;
+  if (exclude !== 'wkg' && state.wkg && getWkg(r) !== state.wkg) return false;
+  if (exclude !== 'wk' && state.wk && getWk(r) !== state.wk) return false;
+  if (exclude !== 'cat' && state.cat !== 'すべて' && getCat(r) !== state.cat) return false;
+  return true;
+}
+
+function facetCounts(keyFn, exclude) {
+  var map = new Map();
+  for (var i = 0; i < DATA.length; i++) {
+    var r = DATA[i];
+    if (!matches(r, exclude)) continue;
+    var k = keyFn(r);
+    if (!k) continue;
+    map.set(k, (map.get(k) || 0) + 1);
+  }
+  return map;
+}
+
+function sortKeys(map) {
+  var keys = Array.from(map.keys());
+  switch (state.listSort) {
+    case 'count-asc':
+      keys.sort(function (a, b) { return (map.get(a) - map.get(b)) || byNameJa(a, b); });
+      break;
+    case 'name-asc':
+      keys.sort(byNameJa);
+      break;
+    case 'name-desc':
+      keys.sort(function (a, b) { return byNameJa(b, a); });
+      break;
+    default: // count-desc
+      keys.sort(function (a, b) { return (map.get(b) - map.get(a)) || byNameJa(a, b); });
+  }
+  return keys;
+}
+
+/* Fill a <select> from a count map. Returns true if `current` survived. */
+function fillSelect(sel, map, current, allLabel) {
+  var keys = sortKeys(map);
+  var total = 0;
+  map.forEach(function (v) { total += v; });
+  var html = '<option value="">' + esc(allLabel) + ' (' + total + ')</option>';
+  keys.forEach(function (k) {
+    html += '<option value="' + esc(k) + '">' + esc(k) + ' (' + map.get(k) + ')</option>';
+  });
+  sel.innerHTML = html;
+  var survived = current === '' || map.has(current);
+  sel.value = survived ? current : '';
+  return survived;
+}
+
+/* Rebuild every select/chip against the other active filters.
+   Runs twice: resetting a vanished selection can change later facets. */
+function syncFacets() {
+  for (var pass = 0; pass < 2; pass++) {
+    if (!fillSelect(els['sel-creator'], facetCounts(function (r) { return r.c || ''; }, 'creator'), state.creator, 'すべての作者')) {
+      state.creator = '';
+    }
+    if (!fillSelect(els['sel-wkg'], facetCounts(getWkg, 'wkg'), state.wkg, 'すべての作品')) {
+      state.wkg = '';
+    }
+    // Title select: only when a group is chosen and it holds 2+ titles.
+    var wkMap = facetCounts(getWk, 'wk');
+    var showWk = !!state.wkg && wkMap.size > 1;
+    els['field-wk'].hidden = !showWk;
+    if (showWk) {
+      if (!fillSelect(els['sel-wk'], wkMap, state.wk, 'すべてのタイトル')) state.wk = '';
+    } else if (state.wk) {
+      state.wk = '';
+      els['sel-wk'].innerHTML = '';
+    }
+    renderChips();
+  }
+}
+
+function renderChips() {
+  var counts = facetCounts(getCat, 'cat');
+  var html = '';
+  CATEGORIES.forEach(function (cat) {
+    var n = (cat === 'すべて')
+      ? DATA.filter(function (r) { return matches(r, 'cat'); }).length
+      : (counts.get(cat) || 0);
+    html += '<button type="button" class="chip' + (state.cat === cat ? ' active' : '') +
+      '" data-cat="' + esc(cat) + '">' + esc(cat) + '<span class="cnt">' + n + '</span></button>';
+  });
+  els['cat-chips'].innerHTML = html;
+}
+
+function anyFilterActive() {
+  return !!(state.q || state.creator || state.wkg || state.wk ||
+            state.cat !== 'すべて' || state.selfmade);
+}
+
+function activeFilterCount() {
+  var n = 0;
+  if (state.q) n++;
+  if (state.creator) n++;
+  if (state.wkg) n++;
+  if (state.wk) n++;
+  if (state.cat !== 'すべて') n++;
+  if (state.selfmade) n++;
+  return n;
+}
+
+/* ---------------- card sorting ---------------- */
+
+var SORTERS = {
+  'date-desc': function (a, b) { return String(b.p || '').localeCompare(String(a.p || '')) || byNameJa(a.n || '', b.n || ''); },
+  'date-asc':  function (a, b) { return String(a.p || '').localeCompare(String(b.p || '')) || byNameJa(a.n || '', b.n || ''); },
+  'name-asc':  function (a, b) { return byNameJa(a.n || '', b.n || ''); },
+  'name-desc': function (a, b) { return byNameJa(b.n || '', a.n || ''); },
+  'size-desc': function (a, b) { return (Number(b.s) || 0) - (Number(a.s) || 0); },
+  'size-asc':  function (a, b) { return (Number(a.s) || 0) - (Number(b.s) || 0); }
+};
+
+/* ---------------- view / rendering ---------------- */
+
+function applyFilters() {
+  view = DATA.filter(function (r) { return matches(r, null); });
+  view.sort(SORTERS[state.sort] || SORTERS['date-desc']);
+  rendered = 0;
+  els.grid.innerHTML = '';
+  els['view-heading'].hidden = !state.selfmade;
+  els['result-line'].textContent = view.length.toLocaleString('ja-JP') + ' 件';
+  els.empty.hidden = view.length !== 0;
+  els['reset-btn'].classList.toggle('is-active', anyFilterActive());
+  var fc = activeFilterCount();
+  els['filter-badge'].hidden = fc === 0;
+  els['filter-badge'].textContent = fc;
+  renderMore();
+}
+
+function cardHTML(r) {
+  var src = imgSrc(r);
+  var meta1 = [r.c, r.v].filter(Boolean).join(' ・ ');
+  var meta2 = [r.b, fmtSize(r.s)].filter(Boolean).join(' ・ ');
+  var trig = triggerText(r);
+  var html = '<article class="card" data-act="sheet">';
+  html += '<div class="thumb" data-act="view">';
+  if (src) {
+    html += '<img loading="lazy" src="' + esc(src) + '" alt="" data-act="view">';
+  } else {
+    html += '<div class="noimg" data-act="view">' + esc((r.n || '?').charAt(0)) + '</div>';
+  }
+  html += '</div><div class="body">';
+  html += '<div class="name">' + esc(r.n || '') + '</div>';
+  if (meta1) html += '<div class="meta">' + esc(meta1) + '</div>';
+  if (meta2) html += '<div class="meta">' + esc(meta2) + '</div>';
+  if (r.f) html += '<div class="fname">' + esc(r.f) + '</div>';
+  if (trig) html += '<div class="trig">' + esc(trig) + '</div>';
+  if (r.wk) html += '<span class="work-tag">' + esc(r.wk) + '</span>';
+  html += '</div></article>';
+  return html;
+}
+
+function renderMore() {
+  if (rendered >= view.length) { els['more-btn'].hidden = true; return; }
+  var end = Math.min(rendered + BATCH, view.length);
+  var html = '';
+  for (var i = rendered; i < end; i++) html += cardHTML(view[i]);
+  els.grid.insertAdjacentHTML('beforeend', html);
+  // Keep a record reference on each new card element.
+  var cards = els.grid.children;
+  for (var j = rendered; j < end; j++) cards[j]._rec = view[j];
+  rendered = end;
+  els['more-btn'].hidden = rendered >= view.length;
+  els['more-btn'].textContent = 'もっと見る（残り ' + (view.length - rendered).toLocaleString('ja-JP') + ' 件）';
+}
+
+/* Infinite-ish scroll: load the next batch when the button nears view. */
+if ('IntersectionObserver' in window) {
+  var io = new IntersectionObserver(function (entries) {
+    if (entries[0].isIntersecting) renderMore();
+  }, { rootMargin: '600px' });
+  io.observe(els['more-btn']);
+}
+els['more-btn'].addEventListener('click', renderMore);
+
+/* ---------------- copy sheet ---------------- */
+
+var OUTFIT_RE = /服|衣装|着|水着|ドレス|制服|着物|袴|巫女|ナース|メイド|バニー|チア|パジャマ|エプロン|ウェディング|アイドル|レースクイーン|サンタ|outfit|costume|swimsuit|dress|uniform|kimono|maid|bunny|cheer|pajama|apron|wedding|santa|nurse/i;
+
+function groupOpts(opts) {
+  var groups = { '素体': [], '服装': [], 'その他': [] };
+  opts.forEach(function (o, idx) {
+    var l = o.l || '';
+    if (idx === 0 || l.indexOf('素体') !== -1) groups['素体'].push(o);
+    else if (o.g || OUTFIT_RE.test(l)) groups['服装'].push(o);
+    else groups['その他'].push(o);
+  });
+  return groups;
+}
+
+function fallbackOpts(r) {
+  var t = triggerText(r);
+  return t ? [{ l: '素体のみ', t: t }] : [];
+}
+
+function openSheet(r) {
+  els['sheet-title'].textContent = r.n || '';
+  var sub = [r.c, r.v, r.b, fmtSize(r.s)].filter(Boolean).join(' ・ ');
+  els['sheet-sub'].textContent = sub;
+  if (r.m && Number(r.m) > 0) {
+    els['sheet-civitai'].href = 'https://civitai.red/models/' + r.m;
+    els['sheet-civitai'].hidden = false;
+  } else {
+    els['sheet-civitai'].hidden = true;
+  }
+  var opts = (r.opts && r.opts.length) ? r.opts : fallbackOpts(r);
+  var groups = groupOpts(opts);
+  var html = '';
+  ['素体', '服装', 'その他'].forEach(function (gname) {
+    var list = groups[gname];
+    if (!list.length) return;
+    html += '<div class="group-title">' + gname + '</div>';
+    if (gname === '服装') {
+      html += '<div class="opt-grid">';
+      list.forEach(function (o) {
+        html += '<button type="button" class="opt-chip" data-copy="' + esc(o.t || '') + '">' +
+          (o.g ? '<img loading="lazy" src="' + esc(o.g) + '" alt="" data-view="' + esc(o.g) + '">' : '') +
+          '<span class="opt-label">' + esc(o.l || '') + '</span></button>';
+      });
+      html += '</div>';
+    } else {
+      list.forEach(function (o) {
+        var prev = o.s || o.t || '';
+        html += '<button type="button" class="opt-row" data-copy="' + esc(o.t || '') + '">' +
+          (o.g ? '<img loading="lazy" src="' + esc(o.g) + '" alt="" data-view="' + esc(o.g) + '">' : '') +
+          '<span class="opt-label">' + esc(o.l || '') + '</span>' +
+          '<span class="opt-prev">' + esc(prev) + '</span></button>';
+      });
+    }
+  });
+  if (!html) html = '<div class="empty">コピーできるテキストがありません</div>';
+  els['sheet-list'].innerHTML = html;
+  els['sheet-list'].scrollTop = 0;
+  els['sheet-backdrop'].classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeSheet() {
+  els['sheet-backdrop'].classList.remove('open');
+  document.body.style.overflow = '';
+}
+els['sheet-close'].addEventListener('click', closeSheet);
+els['sheet-backdrop'].addEventListener('click', function (e) {
+  if (e.target === els['sheet-backdrop']) closeSheet();
+});
+els['sheet-list'].addEventListener('click', function (e) {
+  var img = e.target.closest('[data-view]');
+  if (img) { e.stopPropagation(); openViewer(img.getAttribute('data-view')); return; }
+  var btn = e.target.closest('[data-copy]');
+  if (btn) copyText(btn.getAttribute('data-copy'));
+});
+
+/* ---------------- fullscreen viewer ---------------- */
+
+function openViewer(src) {
+  if (!src) return;
+  var v = els.viewer;
+  v.classList.remove('loaded');
+  v.classList.add('open');
+  var img = els['viewer-img'];
+  img.onload = function () { v.classList.add('loaded'); };
+  img.onerror = function () { v.classList.add('loaded'); };
+  img.src = src;
+  document.body.style.overflow = 'hidden';
+}
+function closeViewer() {
+  els.viewer.classList.remove('open');
+  els['viewer-img'].removeAttribute('src');
+  if (!els['sheet-backdrop'].classList.contains('open')) document.body.style.overflow = '';
+}
+els.viewer.addEventListener('click', closeViewer);
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { closeViewer(); closeSheet(); }
+});
+
+/* ---------------- clipboard + toast ---------------- */
+
+var toastTimer = null;
+function showToast(msg) {
+  els.toast.textContent = msg;
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, 1600);
+}
+
+function copyText(text) {
+  if (!text) return;
+  function done() { showToast('コピーしました'); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text); done(); });
+  } else {
+    legacyCopy(text); done();
+  }
+}
+function legacyCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+/* ---------------- grid clicks ----------------
+   Preview image -> fullscreen viewer; card body -> copy sheet. */
+
+els.grid.addEventListener('click', function (e) {
+  var card = e.target.closest('.card');
+  if (!card || !card._rec) return;
+  if (e.target.closest('[data-act="view"]')) openViewer(imgSrc(card._rec));
+  else openSheet(card._rec);
+});
+
+/* ---------------- filter controls ---------------- */
+
+var searchTimer = null;
+els.search.addEventListener('input', function () {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function () {
+    state.q = els.search.value.trim();
+    syncFacets(); applyFilters();
+  }, 160);
+});
+els['sel-creator'].addEventListener('change', function () {
+  state.creator = this.value; syncFacets(); applyFilters();
+});
+els['sel-wkg'].addEventListener('change', function () {
+  state.wkg = this.value; state.wk = ''; syncFacets(); applyFilters();
+});
+els['sel-wk'].addEventListener('change', function () {
+  state.wk = this.value; syncFacets(); applyFilters();
+});
+els['sel-listsort'].addEventListener('change', function () {
+  state.listSort = this.value; syncFacets();
+});
+els['sel-sort'].addEventListener('change', function () {
+  state.sort = this.value; applyFilters();
+});
+els['cat-chips'].addEventListener('click', function (e) {
+  var chip = e.target.closest('[data-cat]');
+  if (!chip) return;
+  state.cat = chip.getAttribute('data-cat');
+  syncFacets(); applyFilters();
+});
+
+els['selfmade-toggle'].addEventListener('click', function () {
+  state.selfmade = !state.selfmade;
+  this.setAttribute('aria-pressed', state.selfmade ? 'true' : 'false');
+  this.textContent = state.selfmade ? 'すべてに戻る' : '自作LoRA';
+  syncFacets(); applyFilters();
+});
+
+function resetAll() {
+  state.q = ''; state.creator = ''; state.wkg = ''; state.wk = '';
+  state.cat = 'すべて'; state.selfmade = false;
+  els.search.value = '';
+  var sm = els['selfmade-toggle'];
+  sm.setAttribute('aria-pressed', 'false');
+  sm.textContent = '自作LoRA';
+  syncFacets(); applyFilters();
+}
+els['reset-btn'].addEventListener('click', resetAll);
+
+els['collapse-toggle'].addEventListener('click', function () {
+  state.collapsed = !state.collapsed;
+  els.collapsible.classList.toggle('folded', state.collapsed);
+  this.setAttribute('aria-expanded', state.collapsed ? 'false' : 'true');
+});
+
+/* ---------------- scroll-linked filter bar ----------------
+   Hide on scroll down, reveal on scroll up; always visible at top.
+   Transform only (animating layout properties causes feedback jitter).
+   Never hides while the user is interacting with the bar. */
+
+var lastY = window.scrollY, lastToggleAt = 0, barInteracting = false;
+['pointerdown', 'focusin', 'touchstart'].forEach(function (ev) {
+  els.filterbar.addEventListener(ev, function () { barInteracting = true; }, { passive: true });
+});
+['pointerup', 'focusout', 'touchend'].forEach(function (ev) {
+  els.filterbar.addEventListener(ev, function () {
+    setTimeout(function () { barInteracting = false; }, 250);
+  }, { passive: true });
+});
+window.addEventListener('scroll', function () {
+  var y = window.scrollY;
+  var bar = els.filterbar;
+  if (y <= 4) {
+    bar.classList.remove('bar-hidden');
+  } else if (!barInteracting && !els['sheet-backdrop'].classList.contains('open')) {
+    var now = Date.now();
+    if (now - lastToggleAt > 400) {
+      if (y > lastY + 14 && y > 140) { bar.classList.add('bar-hidden'); lastToggleAt = now; }
+      else if (y < lastY - 30) { bar.classList.remove('bar-hidden'); lastToggleAt = now; }
+    }
+  }
+  lastY = y;
+}, { passive: true });
+
+/* ---------------- theme toggle ---------------- */
+
+function syncThemeButton() {
+  var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  els['theme-toggle'].textContent = dark ? '☀ ライト' : '🌙 ダーク';
+}
+els['theme-toggle'].addEventListener('click', function () {
+  var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('catalog-theme', next); } catch (e) {}
+  syncThemeButton();
+});
+syncThemeButton();
+
+/* ---------------- load ---------------- */
+
+fetch('catalog.json', { cache: 'no-cache' })
+  .then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  })
+  .then(function (data) {
+    DATA = Array.isArray(data) ? data : [];
+    var creators = new Set();
+    DATA.forEach(function (r) { if (r.c) creators.add(r.c); });
+    els['header-stats'].textContent =
+      '全 ' + DATA.length.toLocaleString('ja-JP') + ' 件 ・ 作者 ' + creators.size + ' 名';
+    syncFacets();
+    applyFilters();
+  })
+  .catch(function () {
+    els['header-stats'].textContent = '';
+    els['load-error'].hidden = false;
+  });
+</script>
+</script>
+</body>
+</html>

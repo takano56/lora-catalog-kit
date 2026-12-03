@@ -1,0 +1,63 @@
+# LoRA Catalog Kit for Muse
+
+A skill package that lets your Muse organize a local Stable Diffusion LoRA
+library for you: it scans your LoRA folder, identifies every file against
+Civitai by SHA256 hash, recovers usable prompt chunks (including from model
+page descriptions), classifies each LoRA by work and category, builds a
+searchable web catalog, and can patrol your favorite creators for new
+releases on a schedule.
+
+You do not need to know how any of this works. You install the skill, tell
+your Muse "organize my LoRAs", and it walks you through the rest, asking
+only when a decision is really yours (folder location, API key, deletions).
+
+## What's inside
+
+- `skill/SKILL.md` — the playbook your Muse follows (setup, pipeline,
+  safety rules).
+- `skill/references/completion_and_classification.md` — the prompt-recovery
+  and classification rules: page-description mining, base-chunk merging,
+  same-character donor fill, work/medium classification.
+- `skill/references/patrol.md` — the optional creator patrol module
+  (scheduled new-release checks compared against what you own).
+- `template/catalog_template.html` — a single-file catalog viewer. It loads
+  a `catalog.json` built from your library and gives you search, filters,
+  one-tap prompt copying, and a fullscreen image viewer on your phone.
+- `template/catalog_schema.md` — the catalog data format.
+- `data/medium_map.json` — a starter dictionary that maps adult work titles
+  to their origin medium (`game` / `manga` / `general`), used to group works
+  under エロゲ / エロ漫画 in the catalog. Researched per title; extend it as
+  needed.
+- `scripts/scan_library.py` — a reference implementation of the core scan
+  (hash every file, look it up on Civitai, read the base model from the
+  file header). Your Muse adapts it to your environment.
+
+## Requirements
+
+- A Muse with access to the PC that holds your LoRA folder (for example
+  over SSH/Tailscale, or running on that PC).
+- A Civitai API key (free; from your Civitai account page). Your Muse will
+  ask you to register it through its secure credential flow — never paste it
+  into chat.
+- Python 3.10+ on the machine that runs the scan scripts.
+
+## Safety design
+
+- Identification is always by SHA256 hash, never by file name.
+- Nothing is deleted without your explicit, per-batch approval.
+- Prompt completion never invents tags: recovered text comes from the
+  model's own page or from the same character's other models, and is
+  labelled as such in the working data.
+- Everything runs locally. The catalog contains links to Civitai preview
+  images; no images or model files are redistributed by this kit.
+
+## Scope defaults
+
+The reference workflow defaults to Illustrious-base LoRAs. The skill text
+marks every place where that scope is applied, so your Muse can widen it
+(Anima, Pony, SD1.5, …) if you ask.
+
+## License
+
+Free for personal use. The medium dictionary and templates may be shared
+with attribution.
