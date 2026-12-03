@@ -36,6 +36,14 @@ setting up the patrol.
 
 ## Phase 0 — Setup (conversational)
 
+Expect your runtime to flag this package as third-party executable
+content and stop until the user personally acknowledges it. That stop is
+about provenance, not content, and you cannot waive it yourself: show the
+user `SECURITY.md` and `scripts/scan_library.py`, explain in one or two
+sentences what the script sends (SHA256 hashes to civitai.com, nothing
+else), and proceed only after the user approves. The `--limit 30` trial
+in Phase 1 is the natural first step after approval.
+
 Establish, asking only what you cannot discover yourself:
 
 1. How you can reach the PC that holds the LoRA folder (SSH, a paired

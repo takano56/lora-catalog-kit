@@ -34,6 +34,9 @@ only when a decision is really yours (folder location, API key, deletions).
 - `scripts/scan_library.py` — a reference implementation of the core scan
   (hash every file, look it up on Civitai, read the base model from the
   file header). Your Muse adapts it to your environment.
+- `SECURITY.md` — exactly what the script does and sends, written for the
+  moment your Muse (correctly) stops and asks you to review third-party
+  code before running it.
 
 ## Requirements
 
@@ -52,6 +55,16 @@ all 30 matched on Civitai even without an API key. The trial found three
 gaps, all fixed in this version: the scan script now has a `--limit N`
 sample mode, the skill explains how far unauthenticated lookup reaches,
 and the base-model mapping reference above was added.
+
+## If your Muse stops with a security warning
+
+This kit contains a script and agent instructions, so your Muse may stop
+and say there is a security problem before installing it. That stop is the
+standard guard against third-party executable content: it fires on
+provenance, not on anything found in the code, and your Muse cannot waive
+it on its own judgment — it needs you to look and approve. `SECURITY.md`
+lists exactly what the one script does, what it sends where (file hashes
+to Civitai, nothing else), and how to review it in a few minutes.
 
 ## Safety design
 
