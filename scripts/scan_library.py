@@ -4,6 +4,13 @@ file against Civitai by SHA256 hash.
 
 Usage:
     CIVITAI_API_KEY=... python3 scan_library.py <lora_folder> <output.json>
+    python3 scan_library.py <lora_folder> <output.json> --limit 30
+
+    --limit N processes only the first N files (alphabetical). Use it to
+    trial the workflow on a small sample before committing to a full scan:
+    a 30-file sample typically finishes in about a minute plus hashing
+    time, and confirms that lookup and catalog generation work in your
+    environment.
 
 Notes for whoever adapts this (usually the user's Muse):
 - The API key is read from the environment. Never hard-code it, print it,
@@ -51,13 +58,25 @@ def sha256_of(path):
 
 
 def lookup(api_key, digest):
-    req = urllib.request.Request(API + digest, headers={**UA, "Authorization": f"Bearer {api_key}"})
+    # No key: the by-hash endpoint still resolves public models (verified
+    # in a cold trial: 30/30 public models matched unauthenticated).
+    # Login-gated models need the key and return nothing useful without it.
+    headers = dict(UA)
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(API + digest, headers=headers)
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
 def main():
-    folder, out_path = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    limit = None
+    if "--limit" in args:
+        i = args.index("--limit")
+        limit = int(args[i + 1])
+        del args[i:i + 2]
+    folder, out_path = args[0], args[1]
     api_key = os.environ.get("CIVITAI_API_KEY", "")
 
     cache_path = out_path + ".cache.json"
@@ -70,7 +89,10 @@ def main():
         for name in sorted(names):
             if name.lower().endswith(".safetensors"):
                 files.append(os.path.join(root, name))
-    print(f"{len(files)} files", flush=True)
+    total = len(files)
+    if limit is not None:
+        files = files[:limit]
+    print(f"{len(files)} files (of {total} found)" + (" [limited]" if limit else ""), flush=True)
 
     records = []
     for i, path in enumerate(files, 1):
@@ -93,28 +115,29 @@ def main():
             "header_base": info["ss_base_model_version"],
             "civitai": None,
         }
-        if api_key:
-            try:
-                data = lookup(api_key, info["sha256"])
-                rec["civitai"] = {
-                    "model_id": data.get("modelId"),
-                    "version_id": data.get("id"),
-                    "version_name": data.get("name"),
-                    "base_label": data.get("baseModel"),
-                    "trained_words": data.get("trainedWords", []),
-                    "published": data.get("publishedAt", "")[:10],
-                    "images": [im.get("url") for im in data.get("images", [])],
-                    "model_name": (data.get("model") or {}).get("name"),
-                    "creator": ((data.get("model") or {}).get("creator") or {}).get("username"),
-                }
-            except urllib.error.HTTPError as e:
-                if e.code == 429:
-                    print("rate limited; stopping with partial progress", flush=True)
-                    break
-                if e.code != 404:
-                    rec["lookup_error"] = f"HTTP {e.code}"
-            except Exception as e:  # network hiccup: record and continue
-                rec["lookup_error"] = str(e)[:120]
+        try:
+            data = lookup(api_key, info["sha256"])
+            rec["civitai"] = {
+                "model_id": data.get("modelId"),
+                "version_id": data.get("id"),
+                "version_name": data.get("name"),
+                "base_label": data.get("baseModel"),
+                "trained_words": data.get("trainedWords", []),
+                "published": data.get("publishedAt", "")[:10],
+                "images": [im.get("url") for im in data.get("images", [])],
+                "model_name": (data.get("model") or {}).get("name"),
+                "creator": ((data.get("model") or {}).get("creator") or {}).get("username"),
+            }
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                print("rate limited; stopping with partial progress", flush=True)
+                break
+            if e.code == 404:
+                rec["lookup_error"] = "not found on Civitai (or login-gated)"
+            else:
+                rec["lookup_error"] = f"HTTP {e.code}"
+        except Exception as e:  # network hiccup: record and continue
+            rec["lookup_error"] = str(e)[:120]
         records.append(rec)
         if i % 100 == 0:
             print(f"{i}/{len(files)}", flush=True)

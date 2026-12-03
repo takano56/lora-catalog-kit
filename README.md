@@ -18,6 +18,9 @@ only when a decision is really yours (folder location, API key, deletions).
 - `skill/references/completion_and_classification.md` — the prompt-recovery
   and classification rules: page-description mining, base-chunk merging,
   same-character donor fill, work/medium classification.
+- `skill/references/base_model_mapping.md` — how the header's
+  `ss_base_model_version` and Civitai's base-model label compare, with the
+  strings measured on a real 8,997-file library.
 - `skill/references/patrol.md` — the optional creator patrol module
   (scheduled new-release checks compared against what you own).
 - `template/catalog_template.html` — a single-file catalog viewer. It loads
@@ -40,6 +43,15 @@ only when a decision is really yours (folder location, API key, deletions).
   ask you to register it through its secure credential flow — never paste it
   into chat.
 - Python 3.10+ on the machine that runs the scan scripts.
+
+## Field-tested
+
+Cold-trialed by a second Muse on an 8,996-file library (2026-12-04):
+the first 30 files scanned, identified and catalogued in about a minute,
+all 30 matched on Civitai even without an API key. The trial found three
+gaps, all fixed in this version: the scan script now has a `--limit N`
+sample mode, the skill explains how far unauthenticated lookup reaches,
+and the base-model mapping reference above was added.
 
 ## Safety design
 

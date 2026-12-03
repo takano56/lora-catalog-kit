@@ -4,8 +4,9 @@ Build and maintain a searchable catalog of the user's local LoRA library,
 recover usable copy-ready prompts for every LoRA, and optionally patrol
 followed creators for new releases. Everything runs on the user's own
 machine and accounts. Read `references/completion_and_classification.md`
-before the completion pass and `references/patrol.md` before setting up
-the patrol.
+before the completion pass, `references/base_model_mapping.md` before
+the base-model verification pass, and `references/patrol.md` before
+setting up the patrol.
 
 ## Standing rules (do not relax these)
 
@@ -19,9 +20,11 @@ the patrol.
   same character (see the completion reference). Mark donor-filled records
   in the working data.
 - Verify the base model from the safetensors header
-  (`ss_base_model_version` in the metadata block). Civitai's base-model
-  label is a claim to check, not proof. A header pre-check on the first
-  few tens of KB is enough to exclude out-of-scope bases before any large
+  (`ss_base_model_version` in the metadata block) and the Civitai label
+  together. The header proves the architecture family (SDXL, Anima, ...),
+  the label names the specific base (Illustrious, Pony, ...) — see
+  `references/base_model_mapping.md`. A header pre-check on the first few
+  tens of KB is enough to exclude out-of-scope bases before any large
   download.
 - Default scope is Illustrious only for surveys, catalogs, downloads and
   patrol reports, unless the user says otherwise for that request.
@@ -42,6 +45,11 @@ Establish, asking only what you cannot discover yourself:
 3. A Civitai API key, registered through your secure flow. Authenticated
    lookups are required for login-gated models; unauthenticated lookups
    miss some models, so the patrol merges both (see patrol reference).
+   The key is not required to start: the by-hash endpoint resolves
+   public models without one (a cold trial matched 30/30 public models
+   unauthenticated). Work without a key for the small trial below, then
+   register the key for full coverage — login-gated models will not
+   resolve or download without it.
 4. The base-model scope (default Illustrious) and where the finished
    catalog should live (a web artifact/space the user can open on their
    phone works well).
@@ -52,7 +60,11 @@ Establish, asking only what you cannot discover yourself:
 2. For each file, read the header metadata and compute the SHA256 of the
    full file. `scripts/scan_library.py` is a reference implementation.
    Hashing several thousand files takes a while on an HDD; run it as a
-   background job and report progress rather than blocking.
+   background job and report progress rather than blocking. Before the
+   full run, trial the workflow on a sample: `scan_library.py <folder>
+   <output.json> --limit 30` processes only the first 30 files
+   (alphabetical) and confirms the setup works — a 30-file sample
+   typically completes in about a minute plus hashing time.
 3. Look each hash up with `GET /api/v1/model-versions/by-hash/<hash>`
    (authenticated, `User-Agent: Mozilla/5.0` header — Civitai returns 403
    without one). Record model id, version, creator, name, published date,
@@ -64,11 +76,13 @@ Establish, asking only what you cannot discover yourself:
 
 ## Phase 2 — Verify base models
 
-For every identified record, compare the header's
-`ss_base_model_version` against the Civitai label. Keep only in-scope
-bases in the catalog dataset. Expect a small number of mislabeled records
-(for example Anima files not labelled Anima on Civitai); the header is
-authoritative.
+Follow `references/base_model_mapping.md`. For every identified record,
+compare the header's `ss_base_model_version` against the Civitai label:
+the header decides the family, the label decides the specific base
+within it. Keep only in-scope bases in the catalog dataset. Expect a
+small number of mislabeled records (for example Anima files not labelled
+Anima on Civitai); when header and label disagree, trust the header and
+flag the record for review.
 
 ## Phase 3 — Completion and classification
 
