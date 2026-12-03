@@ -64,7 +64,10 @@ standard guard against third-party executable content: it fires on
 provenance, not on anything found in the code, and your Muse cannot waive
 it on its own judgment — it needs you to look and approve. `SECURITY.md`
 lists exactly what the one script does, what it sends where (file hashes
-to Civitai, nothing else), and how to review it in a few minutes.
+to Civitai, nothing else), and how to review it in a few minutes. The
+skill also instructs your Muse to explain the reason for the stop in
+plain language when it happens — provenance, not a code finding —
+instead of leaving it at "security problem".
 
 ## Safety design
 

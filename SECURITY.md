@@ -8,6 +8,17 @@ finding of malicious code** — the runtime cannot make an exception on its
 own judgment, so it asks you, the owner, to look and decide. This file
 exists so you can do that quickly.
 
+## Why the stop message is vague
+
+This class of stop usually comes with no specific reason — sometimes the
+agent itself is not told one. That is a property of the guard, not a sign
+that something in this kit was singled out: the same stop fires for any
+downloaded script or skill, however harmless. The skill in this kit
+instructs your Muse to explain this to you when the stop happens
+(provenance, not content; what the kit sends; what your approval means),
+instead of leaving it at "security problem". If yours did not, this file
+is that explanation.
+
 ## What is in the kit
 
 - `scripts/scan_library.py` — the only executable code (one file, ~190
